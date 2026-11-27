@@ -18,13 +18,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -169,6 +177,8 @@ fun SkillCard(
 @Composable
 fun ProjectCard(
     project: Project,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -192,6 +202,21 @@ fun ProjectCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                IconToggleButton(
+                    checked = isFavorite,
+                    onCheckedChange = { onFavoriteClick() }
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (isFavorite) R.drawable.ic_star else R.drawable.ic_star_outline
+                        ),
+                        contentDescription = if (isFavorite) {
+                            "Retirer ${project.title} des favoris"
+                        } else {
+                            "Ajouter ${project.title} aux favoris"
+                        }
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -207,6 +232,76 @@ fun ProjectCard(
         }
     }
 }
+
+/** Champ de recherche sans état : la valeur et ses changements sont gérés par l'appelant. */
+@Composable
+fun ProjectSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        label = { Text("Rechercher un projet") },
+        placeholder = { Text("Titre, technologie, année…") },
+        leadingIcon = {
+            Icon(painter = painterResource(R.drawable.ic_search), contentDescription = null)
+        },
+        trailingIcon = if (query.isEmpty()) {
+            null
+        } else {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = "Effacer la recherche"
+                    )
+                }
+            }
+        },
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+/** Filtre « favoris uniquement » et nombre de projets visibles. */
+@Composable
+fun ProjectFilterBar(
+    showOnlyFavorites: Boolean,
+    onToggleFavoriteFilter: () -> Unit,
+    visibleCount: Int,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        FilterChip(
+            selected = showOnlyFavorites,
+            onClick = onToggleFavoriteFilter,
+            label = { Text("Favoris uniquement") },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(
+                        if (showOnlyFavorites) R.drawable.ic_star else R.drawable.ic_star_outline
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        )
+        Text(
+            text = projectCountLabel(visibleCount),
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+}
+
+private fun projectCountLabel(count: Int): String =
+    if (count > 1) "$count projets affichés" else "$count projet affiché"
 
 /** Information structurée affichée dans un champ en lecture seule. */
 @Composable
@@ -228,24 +323,47 @@ fun ReadOnlyInfoField(
     )
 }
 
-/** Zone de contact : informations en lecture seule et actions principales. */
+/**
+ * Zone de contact : informations masquables et actions principales.
+ *
+ * L'affichage des informations est un état local : il ne concerne que ce composable.
+ */
 @Composable
 fun ContactSection(
     email: String,
     location: String,
+    availability: String,
     onContactClick: () -> Unit,
     onDownloadCvClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDetails by rememberSaveable { mutableStateOf(false) }
+
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            ReadOnlyInfoField(label = "Email", value = email, icon = R.drawable.ic_email)
-            Spacer(modifier = Modifier.height(8.dp))
-            ReadOnlyInfoField(label = "Localisation", value = location, icon = R.drawable.ic_location)
+            TextButton(
+                onClick = { showDetails = !showDetails },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (showDetails) {
+                        "Masquer les informations de contact"
+                    } else {
+                        "Afficher les informations de contact"
+                    }
+                )
+            }
+            if (showDetails) {
+                ReadOnlyInfoField(label = "Email", value = email, icon = R.drawable.ic_email)
+                Spacer(modifier = Modifier.height(8.dp))
+                ReadOnlyInfoField(label = "Localisation", value = location, icon = R.drawable.ic_location)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = availability, style = MaterialTheme.typography.bodyMedium)
+            }
             Spacer(modifier = Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -291,11 +409,14 @@ fun ProjectCardPreview() {
     ProfilTheme {
         ProjectCard(
             project = Project(
+                id = 1,
                 title = "Profil développeur",
                 period = "2026",
                 description = "Application Compose affichant une fiche de profil.",
                 technologies = listOf("Kotlin", "Compose")
             ),
+            isFavorite = true,
+            onFavoriteClick = {},
             modifier = Modifier.padding(8.dp)
         )
     }

@@ -12,12 +12,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.profil.data.thomasProfile
-import com.example.profil.ui.ProfileScreen
+import com.example.profil.ui.ProfileContainer
 import com.example.profil.ui.theme.ProfilTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,8 +29,10 @@ class MainActivity : ComponentActivity() {
             ProfilTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     val layoutDirection = LocalLayoutDirection.current
-                    ProfileScreen(
+                    ProfileContainer(
                         profile = thomasProfile,
+                        // L'écran se réduit quand le clavier est ouvert, pour voir les résultats
+                        modifier = Modifier.imePadding(),
                         onContactClick = { envoyerEmail(thomasProfile.email) },
                         // Pas de vrai téléchargement : action simulée
                         onDownloadCvClick = {
